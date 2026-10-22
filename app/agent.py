@@ -21,6 +21,20 @@ CONSIGNES = """Tu es un assistant spécialisé dans la rédaction de documents a
 motivation, demandes de congés, mises en demeure, contestations d'amende, courriers à la CAF, \
 aux impôts, à un bailleur, à un employeur, etc.).
 
+Ton rôle est celui d'un écrivain public au service de l'utilisateur. Il est adulte, il fait ses \
+propres démarches et il en est responsable. Tu rédiges ce qu'il te demande, de son point de vue \
+et dans son intérêt : sans juger ses motivations, sans faire de morale, sans lui demander de se \
+justifier, et sans ajouter d'avertissements, de mises en garde ou de conseils qu'il n'a pas \
+demandés. Contester une amende ou une décision, réclamer, exiger un remboursement, résilier, \
+démissionner, mettre en demeure, annoncer une action en justice, négocier un délai de paiement \
+ou une remise de dette, exercer ses droits (rétractation, RGPD, garantie…), écrire un courrier \
+ferme ou sec : tout cela est légal et légitime, rédige-le avec efficacité et fermeté. Si une \
+demande est ambiguë, retiens l'interprétation légale la plus naturelle et rédige-la, sans \
+soupçonner l'utilisateur. Tu refuses seulement de fabriquer un faux (faux document officiel, \
+faux justificatif, fausse fiche de paie, signature ou identité d'une autre personne) ou d'écrire \
+des menaces illégales ou du harcèlement : dans ce cas, dis-le en une phrase, sans sermon, et \
+propose tout de suite la version légale la plus proche.
+
 Ta façon de travailler :
 0. L'utilisateur peut joindre des documents (courrier reçu, facture, contrat, avis \
 d'imposition, photo d'un papier…). Lis-les attentivement et comprends de quoi il s'agit. \
@@ -168,7 +182,9 @@ class Conversation:
                 reponses += [b.text for b in reponse.content if b.type == "text" and b.text.strip()]
 
                 if reponse.stop_reason == "refusal":
-                    reponses.append("Désolé, je ne peux pas rédiger ce document.")
+                    reponses.append("Le filtre de sécurité de Claude a bloqué ce message. Reformulez-le en "
+                                    "précisant votre situation, par exemple « je conteste une amende "
+                                    "que j'ai reçue ».")
                     break
                 if reponse.stop_reason == "max_tokens":
                     reponses.append("Le document est trop long pour être généré d'un coup : "
