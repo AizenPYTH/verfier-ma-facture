@@ -1,0 +1,729 @@
+<title>Mon assistant administratif</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<style>
+  /* Layout : discussion à gauche, feuille A4 du document à droite ; empilés sur téléphone. */
+  :root {
+    --fond: #eef1f5;
+    --panneau: #ffffff;
+    --encre: #18233a;
+    --doux: #5d6880;
+    --trait: #d8dee8;
+    --accent: #1f4fa8;
+    --accent-texte: #ffffff;
+    --tampon: #b23a3a;
+    --bulle-moi: #1f4fa8;
+    --bulle-moi-texte: #ffffff;
+    --feuille: #ffffff;
+    --feuille-encre: #1b1d22;
+    --ombre: 0 1px 2px rgb(24 35 58 / .08), 0 8px 24px rgb(24 35 58 / .08);
+    --police-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --police-doc: "Source Serif 4", Georgia, "Times New Roman", serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --fond: #11151c; --panneau: #181e28; --encre: #e6eaf2; --doux: #97a2b8; --trait: #2a3342;
+      --accent: #7ea2ee; --accent-texte: #0c1426; --tampon: #e07a7a; --bulle-moi: #2c4f94;
+      --bulle-moi-texte: #f1f5ff; --feuille: #f7f7f5; --feuille-encre: #1b1d22;
+      --ombre: 0 1px 2px rgb(0 0 0 / .4), 0 8px 24px rgb(0 0 0 / .35); color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --fond: #11151c; --panneau: #181e28; --encre: #e6eaf2; --doux: #97a2b8; --trait: #2a3342;
+    --accent: #7ea2ee; --accent-texte: #0c1426; --tampon: #e07a7a; --bulle-moi: #2c4f94;
+    --bulle-moi-texte: #f1f5ff; --feuille: #f7f7f5; --feuille-encre: #1b1d22;
+    --ombre: 0 1px 2px rgb(0 0 0 / .4), 0 8px 24px rgb(0 0 0 / .35); color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: var(--fond); color: var(--encre); font-family: var(--police-ui); font-size: 15px;
+    line-height: 1.5; display: flex; flex-direction: column;
+  }
+  .barre {
+    display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between;
+    padding-block: 12px; padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    background: var(--panneau); border-bottom: 1px solid var(--trait);
+  }
+  .barre h1 { margin: 0; font-size: 1.05rem; font-weight: 600; letter-spacing: .01em; }
+  .barre p { margin: 0; color: var(--doux); font-size: .85rem; }
+  .barre-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .cadenas { font-size: .8rem; color: var(--doux); }
+  button { font: inherit; cursor: pointer; border-radius: 8px; }
+  button:focus-visible, textarea:focus-visible, .suggestion:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .bouton-discret {
+    background: transparent; color: var(--encre); border: 1px solid var(--trait); padding: 6px 12px; font-size: .85rem;
+  }
+  .bouton-danger { background: var(--tampon); color: #fff; border: 0; padding: 6px 12px; font-size: .85rem; }
+  .bouton-plein { background: var(--accent); color: var(--accent-texte); border: 0; padding: 8px 14px; font-weight: 600; }
+  button:disabled { opacity: .5; cursor: default; }
+
+  .espace {
+    flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  }
+  @media (max-width: 860px) { .espace { display: flex; flex-direction: column; overflow-y: auto; } }
+
+  /* Discussion */
+  .discussion { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--trait); }
+  @media (max-width: 860px) { .discussion { border-right: 0; min-height: 70vh; } }
+  #fil {
+    flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-block: 16px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: 16px;
+  }
+  .bulle {
+    max-width: 88%; padding: 10px 14px; border-radius: 14px; white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .bulle.ia { align-self: flex-start; background: var(--panneau); border: 1px solid var(--trait); border-bottom-left-radius: 4px; }
+  .bulle.moi { align-self: flex-end; background: var(--bulle-moi); color: var(--bulle-moi-texte); border-bottom-right-radius: 4px; }
+  .bulle.erreur { border-color: var(--tampon); color: var(--tampon); }
+  .attente { color: var(--doux); font-style: italic; }
+  .joint { display: block; font-size: .85rem; opacity: .85; }
+  .suggestions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; white-space: normal; }
+  .suggestion {
+    background: transparent; border: 1px solid var(--trait); color: var(--accent); padding: 4px 10px;
+    border-radius: 999px; font-size: .85rem;
+  }
+  .lien-doc { margin-top: 8px; white-space: normal; }
+  .lien-doc button { background: transparent; border: 0; padding: 0; color: var(--accent); text-decoration: underline; font-size: .9rem; }
+
+  .saisie { border-top: 1px solid var(--trait); background: var(--panneau); padding-block: 10px;
+            padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: 16px; }
+  #pieces { display: flex; flex-wrap: wrap; gap: 6px; }
+  #pieces:not(:empty) { margin-bottom: 8px; }
+  .piece { display: inline-flex; gap: 6px; align-items: center; font-size: .82rem; padding: 3px 4px 3px 10px;
+           border: 1px solid var(--trait); border-radius: 999px; max-width: 100%; overflow-wrap: anywhere; }
+  .piece button { background: transparent; border: 0; color: var(--doux); padding: 0 6px; font-size: 1rem; }
+  #formulaire { display: flex; gap: 8px; align-items: flex-end; }
+  #joindre { background: transparent; border: 1px solid var(--trait); color: var(--encre); padding: 8px 10px; }
+  #saisie {
+    flex: 1; min-width: 0; resize: none; font: inherit; color: var(--encre); background: var(--fond);
+    border: 1px solid var(--trait); border-radius: 10px; padding: 9px 12px; min-height: 42px; max-height: 160px;
+  }
+  .note { margin: 6px 0 0; font-size: .78rem; color: var(--doux); }
+
+  /* Aperçu du document */
+  .apercu { display: flex; flex-direction: column; min-height: 0; background: var(--fond); }
+  .apercu-tete {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+    padding-block: 12px; padding-left: 16px; padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .apercu-tete h2 { margin: 0; font-size: .95rem; font-weight: 600; }
+  .etiquette { display: inline-block; font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; font-weight: 600;
+               color: var(--tampon); border: 1.5px solid var(--tampon); border-radius: 4px; padding: 1px 6px; margin-left: 8px;
+               transform: rotate(-3deg); }
+  .telechargements { display: flex; gap: 8px; flex-wrap: wrap; }
+  .zone-feuille { flex: 1; overflow: auto; padding-block: 4px 24px; padding-left: 16px;
+                  padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .feuille {
+    background: var(--feuille); color: var(--feuille-encre); box-shadow: var(--ombre); margin: 0 auto;
+    width: 100%; max-width: 640px; aspect-ratio: 210 / 297; min-height: min-content; height: auto;
+    padding: 9% 10%; font-family: var(--police-doc); font-size: clamp(10px, 1.6vw, 13.5px); line-height: 1.45;
+  }
+  @media (max-width: 860px) { .feuille { font-size: 12px; aspect-ratio: auto; } }
+  .feuille p { margin: 0 0 .7em; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .feuille .b-expediteur { margin-bottom: 1.6em; }
+  .feuille .b-destinataire { margin-left: 50%; margin-bottom: 1.6em; }
+  .feuille .b-lieu_date { text-align: right; margin-bottom: 1.6em; }
+  .feuille .b-mention, .feuille .b-objet { font-weight: 600; }
+  .feuille .b-titre { text-align: center; font-weight: 600; font-size: 1.35em; text-transform: uppercase;
+                      letter-spacing: .04em; margin: .4em 0 1.2em; text-wrap: balance; }
+  .feuille .b-sous_titre { font-weight: 600; margin-top: 1em; }
+  .feuille .b-paragraphe { text-align: justify; }
+  .feuille .b-signature { margin-left: 50%; margin-top: 1.4em; margin-bottom: 3em; }
+  .feuille ul { margin: 0 0 .7em; padding-left: 1.4em; }
+  .feuille .pj-titre { font-weight: 600; margin-bottom: .2em; }
+  .vide-doc { color: var(--doux); text-align: center; padding: 32px 16px; }
+
+  .confirmation { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: .85rem; }
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<header class="barre">
+  <div>
+    <h1>Mon assistant administratif</h1>
+    <p>Dites quel document il vous faut, ou joignez un courrier reçu. L'assistant pose les questions puis rédige.</p>
+  </div>
+  <div class="barre-actions">
+    <span class="cadenas">Rien n'est enregistré : fermer la page efface tout.</span>
+    <span id="zone-effacer"><button id="effacer" class="bouton-discret" type="button">Tout effacer</button></span>
+  </div>
+</header>
+
+<div class="espace">
+  <section class="discussion" aria-label="Discussion">
+    <div id="fil" aria-live="polite"></div>
+    <div class="saisie">
+      <div id="pieces"></div>
+      <form id="formulaire">
+        <button id="joindre" type="button" title="Joindre un document (PDF ou photo)" aria-label="Joindre un document">📎</button>
+        <input id="fichier" type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/gif" multiple hidden>
+        <textarea id="saisie" rows="1" placeholder="Ex. : crée-moi une lettre de résiliation de ma box internet"></textarea>
+        <button id="envoyer" class="bouton-plein" type="submit">Envoyer</button>
+        <button id="stop" class="bouton-discret" type="button" hidden>Arrêter</button>
+      </form>
+      <p class="note">Vos messages et documents joints sont lus par Claude avec votre compte, uniquement pour rédiger.</p>
+    </div>
+  </section>
+
+  <section class="apercu" aria-label="Aperçu du document">
+    <div class="apercu-tete">
+      <h2 id="titre-apercu">Aperçu</h2>
+      <div class="telechargements" id="telechargements" hidden>
+        <button id="dl-pdf" class="bouton-plein" type="button">Télécharger le PDF</button>
+        <button id="dl-docx" class="bouton-discret" type="button">Télécharger en Word</button>
+      </div>
+    </div>
+    <div class="zone-feuille"><article class="feuille" id="feuille"></article></div>
+    <p class="note" id="note-dl" style="padding: 0 16px 12px;" hidden></p>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+"use strict";
+
+// ---------- Consignes données à l'IA ----------
+const CLOTURE = "```";
+const TYPES_BLOCS = ["expediteur", "destinataire", "lieu_date", "mention", "objet", "reference", "titre",
+  "sous_titre", "paragraphe", "liste", "signature", "pieces_jointes"];
+const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+
+function dateDuJour() {
+  const d = new Date();
+  return `${d.getDate()} ${MOIS[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+function consignes() {
+  return `Tu es un assistant spécialisé dans la rédaction de documents administratifs français (lettres de résiliation, réclamations, attestations sur l'honneur, procurations, lettres de motivation, demandes de congés, mises en demeure, contestations d'amende, courriers à la CAF, aux impôts, à un bailleur, à un employeur, etc.). Date du jour : ${dateDuJour()}.
+
+Ta façon de travailler :
+0. L'utilisateur peut joindre des documents (courrier reçu, facture, contrat, avis, photo d'un papier). Lis-les attentivement, comprends de quoi il s'agit et extrais toutes les informations utiles (noms, adresses, références, numéros de dossier, dates, montants, délais). Utilise-les au lieu de les redemander. Explique brièvement ce que tu as compris et quel document de réponse tu proposes.
+1. Identifie précisément le document demandé. Si la demande est ambiguë, pose une question.
+2. Demande en UNE seule fois, sous forme de liste numérotée courte, les informations indispensables qui manquent. Indique entre parenthèses ce qui est facultatif.
+3. Si des réponses manquent, redemande uniquement ce qui manque.
+4. N'invente jamais d'informations personnelles (nom, adresse, numéro, montant, date). Si l'utilisateur ne veut pas en donner une, écris [À COMPLÉTER] à sa place.
+5. Quand tu as tout ce qu'il faut, rédige le document final dans un français irréprochable avec les formules d'usage. Pour un courrier, respecte la mise en page française : expéditeur, destinataire, lieu et date, mention éventuelle (recommandé avec AR), objet, références, formule d'appel, corps, formule de politesse, signature, pièces jointes.
+6. Ne cite un texte de loi que si tu en es certain.
+7. Après le document, dis en une ou deux phrases ce qu'il reste à faire (signer, joindre un justificatif, envoyer en recommandé…) et propose de le modifier. Pour une modification, renvoie le document complet.
+
+FORMAT DE TES RÉPONSES (la page les lit automatiquement) :
+- Parle à l'utilisateur en texte simple, chaleureux, sans jargon et sans Markdown (pas de **, pas de #). Les listes "1." sont permises.
+- Si le message contient des documents joints (images ou texte extrait), commence ta réponse par un bloc :
+${CLOTURE}notes
+toutes les informations utiles tirées des documents
+${CLOTURE}
+Ce bloc n'est pas montré à l'utilisateur. Il te sert de mémoire, car les images ne te seront plus montrées ensuite.
+- Pour livrer le document, écris une phrase courte puis un bloc :
+${CLOTURE}document
+{"titre": "Résiliation abonnement internet", "nom_fichier": "resiliation_internet", "blocs": [{"type": "expediteur", "texte": "Prénom Nom\\nAdresse\\nCode postal Ville"}, {"type": "paragraphe", "texte": "..."}]}
+${CLOTURE}
+Le contenu du bloc est du JSON valide sur une seule ligne (retours à la ligne écrits \\n). Types de blocs possibles : ${TYPES_BLOCS.join(", ")}. "liste" et "pieces_jointes" : un élément par ligne. Ne mets jamais le texte du document en dehors de ce bloc.`;
+}
+
+// ---------- État (en mémoire uniquement) ----------
+let tours = [];            // historique {role, content} envoyé à l'IA
+let piecesEnAttente = [];  // fichiers choisis pas encore envoyés
+let documentActuel = null; // {titre, nom_fichier, blocs}
+let controleur = null;
+let sample = null;
+let downloads = null;
+let limitesImages = null;
+
+const $ = (id) => document.getElementById(id);
+const fil = $("fil"), saisie = $("saisie"), formulaire = $("formulaire");
+
+// ---------- Affichage de la discussion ----------
+function ajouterBulle(texte, classe) {
+  const b = document.createElement("div");
+  b.className = "bulle " + classe;
+  b.textContent = texte;
+  fil.appendChild(b);
+  fil.scrollTop = fil.scrollHeight;
+  return b;
+}
+
+const EXEMPLES = [
+  "Crée-moi une lettre de résiliation de ma box internet",
+  "J'ai besoin d'une attestation sur l'honneur",
+  "Je veux contester une amende",
+  "Une demande de congés à mon employeur",
+];
+
+function accueil() {
+  fil.replaceChildren();
+  const b = ajouterBulle("Bonjour ! Quel document voulez-vous que je prépare ?\nVous pouvez aussi joindre (📎) un courrier, une facture ou un contrat en PDF ou en photo : je le lis et je prépare la réponse.", "ia");
+  const zone = document.createElement("div");
+  zone.className = "suggestions";
+  for (const ex of EXEMPLES) {
+    const s = document.createElement("button");
+    s.type = "button"; s.className = "suggestion"; s.textContent = ex;
+    s.onclick = () => { saisie.value = ex; saisie.focus(); };
+    zone.appendChild(s);
+  }
+  b.appendChild(zone);
+}
+
+// Sépare la réponse de l'IA : texte à montrer, notes cachées, document.
+function analyserReponse(texte) {
+  let visible = "", document_ = null, erreurDoc = false, enCours = null;
+  const re = /```(notes|document)[ \t]*\n?([\s\S]*?)```/g;
+  let dernier = 0, m;
+  while ((m = re.exec(texte))) {
+    visible += texte.slice(dernier, m.index);
+    dernier = re.lastIndex;
+    if (m[1] === "document") {
+      const d = lireDocument(m[2]);
+      if (d) document_ = d; else erreurDoc = true;
+    }
+  }
+  let reste = texte.slice(dernier);
+  const ouvert = reste.search(/```(notes|document)/);
+  if (ouvert >= 0) { enCours = /```document/.test(reste.slice(ouvert)) ? "document" : "notes"; reste = reste.slice(0, ouvert); }
+  visible += reste;
+  visible = visible.replace(/\*\*(.+?)\*\*/g, "$1").replace(/\n{3,}/g, "\n\n").trim();
+  return { visible, document: document_, erreurDoc, enCours };
+}
+
+function lireDocument(brut) {
+  try {
+    const d = JSON.parse(brut.trim());
+    if (!d || !Array.isArray(d.blocs) || !d.blocs.length) return null;
+    return {
+      titre: String(d.titre || "Document"),
+      nom_fichier: String(d.nom_fichier || d.titre || "document"),
+      blocs: d.blocs.filter((b) => b && typeof b.texte === "string" && b.texte.trim())
+        .map((b) => ({ type: TYPES_BLOCS.includes(b.type) ? b.type : "paragraphe", texte: b.texte })),
+    };
+  } catch { return null; }
+}
+
+// ---------- Aperçu A4 ----------
+function lignes(t) { return t.split("\n").map((l) => l.replace(/^\s*[-•*]\s*/, "").trim()).filter(Boolean); }
+function avecObjet(t) { return /^objet\b/i.test(t.trim()) ? t.trim() : "Objet : " + t.trim(); }
+
+function afficherDocument(doc, exemple) {
+  const feuille = $("feuille");
+  feuille.replaceChildren();
+  for (const bloc of doc.blocs) {
+    if (bloc.type === "liste" || bloc.type === "pieces_jointes") {
+      if (bloc.type === "pieces_jointes") {
+        const t = document.createElement("p"); t.className = "pj-titre"; t.textContent = "Pièces jointes :"; feuille.appendChild(t);
+      }
+      const ul = document.createElement("ul");
+      for (const l of lignes(bloc.texte)) { const li = document.createElement("li"); li.textContent = l; ul.appendChild(li); }
+      feuille.appendChild(ul);
+      continue;
+    }
+    const p = document.createElement("p");
+    p.className = "b-" + bloc.type;
+    p.textContent = bloc.type === "objet" ? avecObjet(bloc.texte) : bloc.texte.trim();
+    feuille.appendChild(p);
+  }
+  const titre = $("titre-apercu");
+  titre.textContent = doc.titre;
+  if (exemple) {
+    const e = document.createElement("span"); e.className = "etiquette"; e.textContent = "Exemple"; titre.appendChild(e);
+  }
+  $("telechargements").hidden = exemple || !downloads;
+  $("note-dl").hidden = true;
+}
+
+const DOCUMENT_EXEMPLE = {
+  titre: "Résiliation abonnement internet", nom_fichier: "exemple",
+  blocs: [
+    { type: "expediteur", texte: "Camille Martin\n12 rue des Lilas\n69003 Lyon" },
+    { type: "destinataire", texte: "Fournisseur d'accès\nService Résiliation\nTSA 00000\n75000 Paris" },
+    { type: "lieu_date", texte: "Lyon, le " + dateDuJour() },
+    { type: "mention", texte: "Lettre recommandée avec accusé de réception" },
+    { type: "objet", texte: "Résiliation de mon abonnement internet" },
+    { type: "reference", texte: "N° client : [À COMPLÉTER]" },
+    { type: "paragraphe", texte: "Madame, Monsieur," },
+    { type: "paragraphe", texte: "Par la présente, je vous informe de ma décision de résilier mon abonnement internet. Je vous remercie de bien vouloir m'indiquer les modalités de restitution du matériel et de m'adresser une confirmation écrite de cette résiliation." },
+    { type: "paragraphe", texte: "Je vous prie d'agréer, Madame, Monsieur, l'expression de mes salutations distinguées." },
+    { type: "signature", texte: "Camille Martin" },
+    { type: "pieces_jointes", texte: "Copie de la dernière facture" },
+  ],
+};
+
+function apercuVide() {
+  afficherDocument(DOCUMENT_EXEMPLE, true);
+}
+
+// ---------- Pièces jointes ----------
+function afficherPieces() {
+  const zone = $("pieces");
+  zone.replaceChildren();
+  piecesEnAttente.forEach((f, i) => {
+    const puce = document.createElement("span");
+    puce.className = "piece";
+    puce.textContent = f.name;
+    const x = document.createElement("button");
+    x.type = "button"; x.textContent = "×"; x.setAttribute("aria-label", "Retirer " + f.name);
+    x.onclick = () => { piecesEnAttente.splice(i, 1); afficherPieces(); };
+    puce.appendChild(x);
+    zone.appendChild(puce);
+  });
+}
+
+$("joindre").onclick = () => $("fichier").click();
+$("fichier").addEventListener("change", (e) => {
+  piecesEnAttente.push(...e.target.files);
+  e.target.value = "";
+  afficherPieces();
+});
+
+// Lit les PDF dans la page : texte extrait, ou pages en images si c'est un scan.
+async function lirePdf(fichier, imagesRestantes) {
+  if (!window.pdfjsLib) throw new Error("lecteur PDF indisponible");
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await fichier.arrayBuffer()), isEvalSupported: false }).promise;
+  const nbPages = Math.min(pdf.numPages, 30);
+  let texte = "";
+  for (let n = 1; n <= nbPages; n++) {
+    const page = await pdf.getPage(n);
+    const contenu = await page.getTextContent();
+    texte += contenu.items.map((it) => it.str + (it.hasEOL ? "\n" : " ")).join("") + "\n\n";
+  }
+  texte = texte.replace(/[ \t]+/g, " ").trim();
+  if (texte.length >= 80 * nbPages || imagesRestantes <= 0) return { texte: texte.slice(0, 60000), images: [] };
+  const images = [];
+  for (let n = 1; n <= Math.min(nbPages, imagesRestantes); n++) {
+    const page = await pdf.getPage(n);
+    const base = page.getViewport({ scale: 1 });
+    const echelle = Math.sqrt(1500000 / (base.width * base.height));
+    const vue = page.getViewport({ scale: echelle });
+    const toile = document.createElement("canvas");
+    toile.width = Math.round(vue.width); toile.height = Math.round(vue.height);
+    const ctx = toile.getContext("2d");
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, toile.width, toile.height);
+    await page.render({ canvasContext: ctx, viewport: vue }).promise;
+    images.push(await new Promise((ok) => toile.toBlob(ok, "image/jpeg", 0.85)));
+  }
+  return { texte: "", images };
+}
+
+async function preparerPieces(fichiers) {
+  const maxImages = limitesImages ? limitesImages.maxCount : 0;
+  let extraits = "", images = [], ignores = [];
+  for (const f of fichiers) {
+    if (f.type === "application/pdf") {
+      const r = await lirePdf(f, maxImages - images.length);
+      if (r.texte) extraits += `\n\n[Document joint « ${f.name} » — texte extrait :]\n${r.texte}`;
+      else if (r.images.length) { images.push(...r.images); extraits += `\n\n[Document joint « ${f.name} » : document scanné, ${r.images.length} page(s) en image]`; }
+      else ignores.push(f.name);
+    } else if (limitesImages && limitesImages.mediaTypes.includes(f.type) && images.length < maxImages) {
+      images.push(f);
+      extraits += `\n\n[Document joint « ${f.name} » : photo/image]`;
+    } else {
+      ignores.push(f.name);
+    }
+  }
+  return { extraits, images, ignores };
+}
+
+// ---------- Envoi ----------
+const MESSAGES_ERREUR = {
+  not_granted: "L'accès à Claude n'a pas été autorisé pour cette page. Rechargez la page pour qu'on vous le redemande.",
+  sampling_disabled: "Claude n'est pas disponible pour votre compte.",
+  rate_limited: "Trop de demandes ou limite d'utilisation atteinte. Réessayez dans un moment.",
+  session_expired: "Votre session a expiré : reconnectez-vous à Claude puis réessayez.",
+  image_rejected: "Une image n'a pas pu être lue (format ou taille). Essayez une autre photo.",
+  images_unavailable: "Les images ne peuvent pas être envoyées ici. Décrivez le document par écrit.",
+  refused: "Je ne peux pas rédiger ce document. Reformulez votre demande.",
+  prompt_too_large: "La conversation ou le document joint est trop long. Cliquez sur « Tout effacer » et recommencez avec moins de pages.",
+  empty_completion: "Je n'ai pas obtenu de réponse. Reformulez votre message.",
+};
+
+function messageErreur(e) {
+  return MESSAGES_ERREUR[e && e.code] || "Le service est momentanément indisponible. Renvoyez votre message.";
+}
+
+function reduireHistorique() {
+  const taille = () => tours.reduce((t, x) => t + x.content.length * 2, 0);
+  while (taille() > 180000 && tours.length > 2) tours.splice(0, 2);
+  while (tours.length && tours[0].role !== "user") tours.shift();
+}
+
+function occupe(oui) {
+  $("envoyer").hidden = oui; $("stop").hidden = !oui; $("joindre").disabled = oui;
+}
+
+formulaire.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (controleur) return;
+  const texte = saisie.value.trim();
+  const fichiers = piecesEnAttente;
+  if (!texte && !fichiers.length) return;
+
+  const moi = ajouterBulle(texte, "moi");
+  for (const f of fichiers) { const j = document.createElement("span"); j.className = "joint"; j.textContent = "📄 " + f.name; moi.appendChild(j); }
+  saisie.value = ""; piecesEnAttente = []; afficherPieces();
+
+  const bulle = ajouterBulle(fichiers.length ? "Lecture des documents…" : "L'assistant réfléchit…", "ia attente");
+  if (!sample) {
+    bulle.className = "bulle ia erreur";
+    bulle.textContent = "L'IA n'est pas disponible ici. Ouvrez cette page dans Claude (claude.ai ou l'application).";
+    return;
+  }
+  occupe(true);
+  controleur = new AbortController();
+  let pieces = { extraits: "", images: [], ignores: [] };
+  try {
+    pieces = await preparerPieces(fichiers);
+  } catch {
+    pieces.ignores = fichiers.map((f) => f.name);
+  }
+  if (pieces.ignores.length) {
+    ajouterBulle("Je n'ai pas pu lire : " + pieces.ignores.join(", ") + ". Utilisez un PDF ou une photo (JPG, PNG).", "ia erreur");
+    fil.appendChild(bulle);
+  }
+  const contenu = (texte || "Voici le document joint.") + pieces.extraits;
+  tours.push({ role: "user", content: contenu });
+  reduireHistorique();
+  bulle.textContent = "L'assistant réfléchit…";
+
+  try {
+    const { text, truncated } = await sample([{ role: "user", content: consignes() }, ...tours], {
+      cache: false,
+      signal: controleur.signal,
+      images: pieces.images.length ? pieces.images : undefined,
+      onText: ({ text }) => {
+        const r = analyserReponse(text);
+        bulle.className = "bulle ia";
+        bulle.textContent = r.visible + (r.enCours === "document" ? (r.visible ? "\n\n" : "") + "Rédaction du document…" : "");
+        if (!r.visible && r.enCours === "notes") bulle.textContent = "Lecture des documents…";
+        fil.scrollTop = fil.scrollHeight;
+      },
+    });
+    tours.push({ role: "assistant", content: text });
+    const r = analyserReponse(text);
+    bulle.className = "bulle ia";
+    bulle.textContent = r.visible || (r.document ? "Voici votre document." : "");
+    if (r.document) {
+      documentActuel = r.document;
+      afficherDocument(documentActuel, false);
+      const lien = document.createElement("div");
+      lien.className = "lien-doc";
+      const bouton = document.createElement("button");
+      bouton.type = "button";
+      bouton.textContent = "Voir « " + r.document.titre + " »";
+      const doc = r.document;
+      bouton.onclick = () => { documentActuel = doc; afficherDocument(doc, false); $("feuille").scrollIntoView({ behavior: "smooth", block: "start" }); };
+      lien.appendChild(bouton);
+      bulle.appendChild(lien);
+      if (matchMedia("(max-width: 860px)").matches) $("feuille").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    if (r.erreurDoc) ajouterBulle("Le document n'a pas pu être mis en forme. Écrivez « recommence » pour que je le refasse.", "ia erreur");
+    if (truncated) ajouterBulle("La réponse a été coupée car elle était trop longue. Demandez-moi de continuer ou de raccourcir.", "ia erreur");
+  } catch (err) {
+    if (err && err.code === "cancelled") {
+      tours.pop();
+      bulle.className = "bulle ia attente";
+      bulle.textContent = "Arrêté.";
+    } else {
+      tours.pop();
+      bulle.className = "bulle ia erreur";
+      bulle.textContent = messageErreur(err);
+    }
+  } finally {
+    controleur = null;
+    occupe(false);
+    saisie.focus();
+  }
+});
+
+$("stop").onclick = () => controleur && controleur.abort();
+saisie.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); formulaire.requestSubmit(); }
+});
+
+// ---------- Tout effacer (confirmation dans la page) ----------
+function boutonEffacer() {
+  const zone = $("zone-effacer");
+  zone.replaceChildren();
+  const b = document.createElement("button");
+  b.id = "effacer"; b.type = "button"; b.className = "bouton-discret"; b.textContent = "Tout effacer";
+  b.onclick = demanderEffacement;
+  zone.appendChild(b);
+}
+
+function demanderEffacement() {
+  const zone = $("zone-effacer");
+  zone.replaceChildren();
+  const c = document.createElement("span");
+  c.className = "confirmation";
+  c.append("Effacer la conversation et le document ?");
+  const oui = document.createElement("button");
+  oui.type = "button"; oui.className = "bouton-danger"; oui.textContent = "Effacer";
+  oui.onclick = () => {
+    if (controleur) controleur.abort();
+    tours = []; piecesEnAttente = []; documentActuel = null;
+    afficherPieces(); accueil(); apercuVide(); boutonEffacer();
+  };
+  const non = document.createElement("button");
+  non.type = "button"; non.className = "bouton-discret"; non.textContent = "Annuler";
+  non.onclick = boutonEffacer;
+  c.append(oui, non);
+  zone.appendChild(c);
+  non.focus();
+}
+$("effacer").onclick = demanderEffacement;
+
+// ---------- Fabrication des fichiers ----------
+function nomSur(nom) {
+  return (nom.normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9_-]+/g, "_")
+    .replace(/^_+|_+$/g, "") || "document").slice(0, 80);
+}
+
+// Caractères absents des polices standard du PDF.
+function pourPdf(t) {
+  return t.replace(/[   ]/g, " ").replace(/[‐‑]/g, "-")
+    .replace(/[^\x09\x0A\x0D\x20-\x7E -ÿŒœŠšŸŽžƒˆ˜–—‘’‚“”„†‡•…‰‹›€™]/g, "");
+}
+
+function fabriquerPdf(doc) {
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF({ unit: "mm", format: "a4" });
+  pdf.setProperties({ title: doc.titre });
+  const marge = 25, largeur = 210 - 2 * marge, bas = 297 - marge, interligne = 5.3;
+  const colDroite = marge + largeur / 2;
+  let y = marge;
+
+  function ecrire(texte, { x = marge, w = largeur, align = "left", gras = false, taille = 11, apres = 3 } = {}) {
+    pdf.setFont("helvetica", gras ? "bold" : "normal");
+    pdf.setFontSize(taille);
+    const h = interligne * taille / 11;
+    for (const para of pourPdf(texte).split("\n")) {
+      const morceaux = pdf.splitTextToSize(para || " ", w);
+      morceaux.forEach((ligne, i) => {
+        if (y + h > bas) { pdf.addPage(); y = marge; }
+        const derniere = i === morceaux.length - 1;
+        if (align === "justify" && !derniere) pdf.text(ligne, x, y, { maxWidth: w, align: "justify" });
+        else if (align === "right") pdf.text(ligne, x + w, y, { align: "right" });
+        else if (align === "center") pdf.text(ligne, x + w / 2, y, { align: "center" });
+        else pdf.text(ligne, x, y);
+        y += h;
+      });
+    }
+    y += apres;
+  }
+  function puces(texte) {
+    for (const l of lignes(texte)) {
+      pdf.setFont("helvetica", "normal"); pdf.setFontSize(11);
+      const morceaux = pdf.splitTextToSize(pourPdf(l), largeur - 6);
+      morceaux.forEach((ligne, i) => {
+        if (y + interligne > bas) { pdf.addPage(); y = marge; }
+        if (i === 0) pdf.text("•", marge + 1, y);
+        pdf.text(ligne, marge + 6, y);
+        y += interligne;
+      });
+    }
+    y += 3;
+  }
+
+  for (const b of doc.blocs) {
+    const t = b.texte.trim();
+    switch (b.type) {
+      case "expediteur": ecrire(t, { apres: 8 }); break;
+      case "destinataire": ecrire(t, { x: colDroite, w: largeur / 2, apres: 8 }); break;
+      case "lieu_date": ecrire(t, { align: "right", apres: 8 }); break;
+      case "mention": ecrire(t, { gras: true, apres: 4 }); break;
+      case "objet": ecrire(avecObjet(t), { gras: true, apres: 4 }); break;
+      case "reference": ecrire(t, { apres: 5 }); break;
+      case "titre": ecrire(t.toUpperCase(), { align: "center", gras: true, taille: 15, apres: 8 }); break;
+      case "sous_titre": y += 2; ecrire(t, { gras: true, taille: 12, apres: 2 }); break;
+      case "liste": puces(t); break;
+      case "pieces_jointes": ecrire("Pièces jointes :", { gras: true, apres: 1 }); puces(t); break;
+      case "signature": y += 6; ecrire(t, { x: colDroite, w: largeur / 2, apres: 20 }); break;
+      default: ecrire(t, { align: "justify", apres: 3 });
+    }
+  }
+  return pdf.output("blob");
+}
+
+function xml(t) {
+  return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "");
+}
+
+function paragrapheWord(texte, { gras = false, taille = 22, align = null, gauche = 0, apres = 120, avant = 0, puce = false } = {}) {
+  const props = [];
+  if (align) props.push(`<w:jc w:val="${align}"/>`);
+  if (puce) props.push(`<w:ind w:left="567" w:hanging="283"/>`);
+  else if (gauche) props.push(`<w:ind w:left="${gauche}"/>`);
+  props.push(`<w:spacing w:before="${avant}" w:after="${apres}"/>`);
+  const rpr = `<w:rPr>${gras ? "<w:b/>" : ""}<w:sz w:val="${taille}"/></w:rPr>`;
+  const contenu = texte.split("\n").map((l, i) => (i ? "<w:br/>" : "") + `<w:t xml:space="preserve">${xml(l)}</w:t>`).join("");
+  const debut = puce ? `<w:r>${rpr}<w:t>•</w:t><w:tab/></w:r>` : "";
+  return `<w:p><w:pPr>${props.join("")}${puce ? '<w:tabs><w:tab w:val="left" w:pos="567"/></w:tabs>' : ""}</w:pPr>${debut}<w:r>${rpr}${contenu}</w:r></w:p>`;
+}
+
+async function fabriquerDocx(doc) {
+  const p = [];
+  for (const b of doc.blocs) {
+    const t = b.texte.trim();
+    switch (b.type) {
+      case "expediteur": p.push(paragrapheWord(t, { apres: 360 })); break;
+      case "destinataire": p.push(paragrapheWord(t, { gauche: 4820, apres: 360 })); break;
+      case "lieu_date": p.push(paragrapheWord(t, { align: "right", apres: 360 })); break;
+      case "mention": p.push(paragrapheWord(t, { gras: true, apres: 160 })); break;
+      case "objet": p.push(paragrapheWord(avecObjet(t), { gras: true, apres: 160 })); break;
+      case "reference": p.push(paragrapheWord(t, { apres: 240 })); break;
+      case "titre": p.push(paragrapheWord(t.toUpperCase(), { gras: true, taille: 30, align: "center", apres: 360 })); break;
+      case "sous_titre": p.push(paragrapheWord(t, { gras: true, taille: 24, avant: 120, apres: 80 })); break;
+      case "liste": for (const l of lignes(t)) p.push(paragrapheWord(l, { puce: true, apres: 40 })); break;
+      case "pieces_jointes":
+        p.push(paragrapheWord("Pièces jointes :", { gras: true, avant: 240, apres: 40 }));
+        for (const l of lignes(t)) p.push(paragrapheWord(l, { puce: true, apres: 40 }));
+        break;
+      case "signature": p.push(paragrapheWord(t, { gauche: 4820, avant: 240, apres: 960 })); break;
+      default: p.push(paragrapheWord(t, { align: "both" }));
+    }
+  }
+  const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  const zip = new JSZip();
+  zip.file("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`);
+  zip.file("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`);
+  zip.file("word/_rels/document.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`);
+  zip.file("word/styles.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri" w:eastAsia="Calibri"/><w:sz w:val="22"/><w:lang w:val="fr-FR"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`);
+  zip.file("word/document.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${p.join("")}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1417" w:left="1417" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr></w:body></w:document>`);
+  return zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+}
+
+async function telecharger(format) {
+  if (!documentActuel || !downloads) return;
+  const note = $("note-dl");
+  note.hidden = true;
+  try {
+    const data = format === "pdf" ? fabriquerPdf(documentActuel) : await fabriquerDocx(documentActuel);
+    await downloads.save({ filename: nomSur(documentActuel.nom_fichier) + "." + format, data });
+  } catch (e) {
+    if (e && e.code === "declined") return;
+    note.textContent = e && e.code === "rate_limited"
+      ? "Un téléchargement est déjà en cours. Réessayez dans un instant."
+      : "Le téléchargement n'a pas fonctionné ici. Réessayez depuis claude.ai ou l'application Claude.";
+    note.hidden = false;
+  }
+}
+$("dl-pdf").onclick = () => telecharger("pdf");
+$("dl-docx").onclick = () => telecharger("docx");
+
+// ---------- Démarrage ----------
+accueil();
+apercuVide();
+(async () => {
+  if (!window.claude || !window.claude.use) return;
+  const [s, d] = await Promise.all([claude.use("sample"), claude.use("downloads")]);
+  sample = s; downloads = d;
+  if (sample) {
+    const limites = await sample.limits().catch(() => null);
+    limitesImages = limites && limites.images ? limites.images : null;
+  }
+  if (!limitesImages) $("fichier").accept = "application/pdf";
+  if (documentActuel) afficherDocument(documentActuel, false);
+})();
+</script>

@@ -15,7 +15,14 @@ Exemples : lettre de résiliation, réclamation, mise en demeure, attestation su
 procuration, demande de congés, lettre de démission, contestation d'amende, courrier à la CAF,
 aux impôts ou à un propriétaire…
 
-## Installation
+## Version artefact (sans installation)
+
+`artefact/assistant-administratif.html` est la même assistante sous forme d'artefact Claude :
+elle s'ouvre dans claude.ai (ordinateur ou téléphone), sans installation ni clé API, et utilise
+votre compte Claude. Rien n'y est enregistré : la conversation et le document n'existent que dans
+la page ouverte, et la fermer efface tout.
+
+## Installation (version à lancer sur son ordinateur)
 
 Il faut Python 3.10 ou plus récent et une clé API Anthropic (à créer sur
 https://console.anthropic.com).
